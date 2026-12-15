@@ -1,5 +1,6 @@
 import {buildReport} from './report.mjs'
 import {periodFor, shiftPeriod} from './periods.mjs'
+import {addDailyDemoHistory} from './daily-history.mjs'
 
 const $ = id => document.getElementById(id)
 const fields = $('entry').elements
@@ -44,6 +45,7 @@ const novemberDemo = [
 for (const sample of novemberDemo) {
  if (!events.some(event => event.sampleId === sample.sampleId)) events.push(sample)
 }
+addDailyDemoHistory(events)
 const month = new URLSearchParams(location.search).get('month')
 const state = {mode:'month',anchor:/^[1-9]\d{3}-(0[1-9]|1[0-2])$/.test(month) ? month+'-01' : today}
 
