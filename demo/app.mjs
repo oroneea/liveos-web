@@ -36,7 +36,16 @@ for (const [month, salary, sideIncome, groceries] of sampleMonths) {
   events.push({ sampleId, date, type, amount, category, [type === 'income' ? 'to' : 'from']: account })
  }
 }
-const state = {mode:'month',anchor:today}
+const novemberDemo = [
+ { sampleId: "november-demo-001", date: "2026-11-05", type: "income", amount: 125000, category: "Подработка", to: "Карта", note: "Демо: оплата за фриланс-проект" },
+ { sampleId: "november-demo-002", date: "2026-11-08", type: "expense", amount: 8740, category: "Продукты", from: "Карта", note: "Демо: недельная закупка в супермаркете" },
+ { sampleId: "november-demo-003", date: "2026-11-14", type: "expense", amount: 2350, category: "Транспорт", from: "Карта", note: "Демо: пополнение транспортной карты" },
+]
+for (const sample of novemberDemo) {
+ if (!events.some(event => event.sampleId === sample.sampleId)) events.push(sample)
+}
+const month = new URLSearchParams(location.search).get('month')
+const state = {mode:'month',anchor:/^[1-9]\d{3}-(0[1-9]|1[0-2])$/.test(month) ? month+'-01' : today}
 
 for(const {id} of accounts){
  fields.from.add(new Option(id,id))
