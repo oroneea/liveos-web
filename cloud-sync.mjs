@@ -1,4 +1,4 @@
-import { classifySync, profileDigest, readProfile, sameProfile, writeProfile } from './sync-state.mjs';
+import { KEYS, classifySync, profileDigest, readProfile, sameProfile, writeProfile } from './sync-state.mjs?v=auto-cloud';
 
 const PROFILE_MARKER = 'liveos.cloud-profile.v1';
 const TABLE = 'liveos_profiles';
@@ -64,7 +64,11 @@ export function createCloudSync(client, { canRefresh }) {
         const localDigest = await profileDigest(local);
         const remoteDigest = remote ? await profileDigest(remote.data) : null;
         if (user?.id !== owner) return;
-        const state = classifySync({localDigest, remoteDigest, remoteRevision: remote?.revision ?? null, baseline});
+        const state = classifySync({
+          localDigest, remoteDigest, baseline,
+          remoteRevision: remote?.revision ?? null,
+          localEmpty: KEYS.every(key => local[key] === null),
+        });
 
         if (action && !sameProfile(local, readProfile(localStorage))) {
           show('Записи уже изменились. Повтори действие после проверки.');

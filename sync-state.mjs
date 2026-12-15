@@ -97,10 +97,10 @@ export async function profileDigest(data) {
   return Array.from(new Uint8Array(hash), byte => byte.toString(16).padStart(2, '0')).join('');
 }
 
-export function classifySync({localDigest, remoteDigest, remoteRevision, baseline}) {
+export function classifySync({localDigest, remoteDigest, remoteRevision, baseline, localEmpty = false}) {
   if (remoteRevision === null) return baseline ? 'missing' : 'new';
-  if (!baseline) return 'unlinked';
   if (localDigest === remoteDigest) return 'current';
+  if (!baseline) return localEmpty ? 'pull' : 'unlinked';
   if (localDigest === baseline.digest) return 'pull';
   return remoteRevision === baseline.revision ? 'push' : 'conflict';
 }

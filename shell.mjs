@@ -1,6 +1,6 @@
 import {mount as life} from './productivity.mjs'
 import {mount as ledger, totals} from './ledger.mjs?v=ledger-examples'
-import {createCloudSync} from './cloud-sync.mjs'
+import {createCloudSync} from './cloud-sync.mjs?v=auto-cloud'
 
 const supabase = globalThis.supabase?.createClient(
  'https://iexbhtdwsgfepsinvmac.supabase.co',
