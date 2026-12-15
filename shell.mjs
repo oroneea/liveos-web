@@ -1,9 +1,20 @@
 import {mount as life} from './productivity.mjs'
 import {mount as ledger, totals} from './ledger.mjs'
+import {createCloudSync} from './cloud-sync.mjs'
+
+const supabase = globalThis.supabase?.createClient(
+ 'https://iexbhtdwsgfepsinvmac.supabase.co',
+ 'sb_publishable_DPDcsO0S5ggAm65yH43X5g_skpnPBkj'
+)
+let editing = false
+const sync = createCloudSync(supabase, {canRefresh: () => !editing})
 const sections={overview:'Обзор',finance:'Финансы',habits:'Привычки',tasks:'Задачи',time:'Время',goals:'Цели',skills:'Развитие',settings:'Настройки'}
 const icons=['▦','◫','☑','✓','◷','◎','↗','⚙']
 const nav=document.querySelector('nav')
 const root=document.querySelector('#workspace')
+root.addEventListener('input', event => {
+ if (!event.target.closest('#cloudSync')) editing = true
+})
 for(const [i,[key,label]] of Object.entries(sections).entries()){
  const a=document.createElement('a')
  a.href='#'+key
@@ -15,9 +26,10 @@ function settings(){
  root.innerHTML=`<article><h2>Хранение данных</h2>
  <p>Записи хранятся только в этом браузере по этому адресу. При очистке данных сайта они исчезнут. Скачайте резервную копию и храните её в безопасном месте. Файл не зашифрован.</p>
  <button id="saveBackup">Скачать резервную копию</button>
- <p>Восстановление заменит текущие записи обоих разделов.</p>
+ <p>Восстановление заменит текущие записи обоих разделов. При включённой синхронизации изменения также сохранятся в облаке.</p>
  <input type="file" accept=".json" id="restore" aria-label="Восстановить копию">
- <output></output></article><article><h2>Знакомство с LiveOS</h2><a href="./demo/">Открыть отдельное финансовое демо с примерами ↗</a></article>`
+ <output></output></article><article id="cloudSync"></article><article><h2>Знакомство с LiveOS</h2><a href="./demo/">Открыть отдельное финансовое демо с примерами ↗</a></article>`
+ sync.mount(root.querySelector('#cloudSync'))
  root.querySelector('#saveBackup').onclick=()=>{
   const data=Object.fromEntries(keys.map(k=>[k,JSON.parse(localStorage.getItem(k))]))
   const a=document.createElement('a')
@@ -47,6 +59,7 @@ function settings(){
 }
 let cleanup
 function render(){
+ editing = false
  cleanup?.()
  cleanup=undefined
  const section=Object.hasOwn(sections,location.hash.slice(1))?location.hash.slice(1):'finance'
