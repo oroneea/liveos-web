@@ -1,3 +1,4 @@
+import {icon} from './icons.mjs'
 /* LiveOS · Productivity — standalone vanilla ES module.
  * Storage namespace: liveos.life.v1
  * Public API: mount(root, section, finance?)
@@ -1054,7 +1055,7 @@ export function mount(root, section = 'overview', finance = null) {
       </div>
       <progress value="${count}" max="${habit.target}" aria-label="Прогресс привычки за сегодня"></progress>
       <div class="lif-chip-row" style="margin-top:10px">
-        <span class="lif-chip">🔥 Серия: <strong>${current}</strong></span>
+        <span class="lif-chip">Серия: <strong>${current}</strong></span>
         <span class="lif-chip">🏆 Лучшая: <strong>${best}</strong></span>
         <span class="lif-chip">📅 30 дней: <strong>${rate.planned ? `${rate.rate}%` : '—'}</strong></span>
       </div>
@@ -1474,7 +1475,7 @@ export function mount(root, section = 'overview', finance = null) {
     const incomeText = income === null ? '—' : `${income > 0 ? '+' : ''}${fmtMoney(income, currency)}`;
     const expenseText = expense === null ? '—' : `${expense > 0 ? '−' : ''}${fmtMoney(expense, currency)}`;
     return `<article class="card lif-finance">
-      <div class="row lif-between"><div><h2>Финансы</h2><p class="lif-meta">Баланс из LiveOS · отображение в ${esc(currency)}</p></div><span class="lif-badge lif-badge-ok">${esc(currency)}</span></div>
+      <div class="row lif-between"><div><h2>${icon("finance")}Финансы</h2><p class="lif-meta">Баланс из LiveOS · отображение в ${esc(currency)}</p></div><span class="lif-badge lif-badge-ok">${esc(currency)}</span></div>
       <div class="lif-fin-total${total !== null && total < 0 ? ' is-neg' : ''}">${total === null ? '—' : esc(fmtMoney(total, currency))}</div>
       <div class="lif-fin-row">
         <div class="lif-fin-item"><span>Доходы</span><strong class="${income !== null && income > 0 ? 'is-pos' : income !== null && income < 0 ? 'is-neg' : ''}">${esc(incomeText)}</strong></div>
@@ -1532,9 +1533,9 @@ export function mount(root, section = 'overview', finance = null) {
       </div>`);
     }
     return `<article class="card">
-      <div class="row lif-between lif-card-head"><div><h2>Действия на сегодня</h2><p class="lif-meta">${esc(dateLong())}</p></div><span class="lif-badge ${total && done === total ? 'lif-badge-ok' : 'lif-badge-neutral'}">${done} / ${total}</span></div>
+      <div class="row lif-between lif-card-head"><div><h2>${icon("tasks")}Действия на сегодня</h2><p class="lif-meta">${esc(dateLong())}</p></div><span class="lif-badge ${total && done === total ? 'lif-badge-ok' : 'lif-badge-neutral'}">${done} / ${total}</span></div>
       <progress value="${done}" max="${Math.max(1, total)}" aria-label="Выполнение действий на сегодня"></progress>
-      ${parts.length ? parts.join('') : '<div class="lif-empty" style="margin-top:12px"><div class="lif-empty-icon" aria-hidden="true">🌤️</div><h3>На сегодня всё спокойно</h3><p>Добавьте привычку или задачу со сроком на сегодня — действия появятся здесь.</p></div>'}
+      ${parts.length ? parts.join('') : `<div class="lif-empty" style="margin-top:12px"><div class="lif-empty-icon" aria-hidden="true">${icon("tasks")}</div><h3>На сегодня всё спокойно</h3><p>Добавьте привычку или задачу со сроком на сегодня — действия появятся здесь.</p></div>`}
       <div class="row lif-card-foot"><button type="button" class="lif-link" data-action="nav" data-section="habits">Все привычки →</button><button type="button" class="lif-link" data-action="nav" data-section="tasks">Все задачи →</button></div>
     </article>`;
   }
@@ -1561,21 +1562,20 @@ export function mount(root, section = 'overview', finance = null) {
   function overviewHTML(today) {
     const insights = computeInsights(state, today);
     const streakText = insights.bestCurrent > 0
-      ? `🔥 Серия: ${insights.bestCurrent} ${plural(insights.bestCurrent, 'день', 'дня', 'дней')}`
+      ? `Серия: ${insights.bestCurrent} ${plural(insights.bestCurrent, 'день', 'дня', 'дней')}`
       : 'Серия появится с первой отметки';
     const breakdown = insights.parts.length
       ? `<div class="lif-chip-row lif-xp-parts">${insights.parts.map(p => `<span class="lif-chip">${esc(p.label)} <strong>+${fmtNum(p.xp)} XP</strong></span>`).join('')}</div>`
       : '';
     const achievements = `<article class="card">
-      <div class="row lif-between lif-card-head"><h2>Достижения</h2><span class="lif-badge lif-badge-warn">${insights.unlockedCount} / ${insights.achievements.length}</span></div>
+      <div class="row lif-between lif-card-head"><h2>${icon("medal")}Достижения</h2><span class="lif-badge lif-badge-warn">${insights.unlockedCount} / ${insights.achievements.length}</span></div>
       <div class="lif-achievements">${insights.achievements.map(a => `<div class="lif-achievement${a.unlocked ? ' is-unlocked' : ''}">
-        <span class="lif-achievement-icon" aria-hidden="true">${a.icon}</span>
+        <span class="lif-achievement-icon" aria-hidden="true">${icon("medal")}</span>
         <div><strong>${esc(a.title)}</strong><p>${esc(a.desc)}</p></div>
       </div>`).join('')}</div>
     </article>`;
-    return `${sectionHeadHTML()}
-      <div class="split">
-        <div class="lif-stack">
+    return `<header class="os-scenery">
+          <div class="os-date"><p>${esc(dateLong())}</p><h1>Обзор</h1></div>
           <article class="card lif-hero">
             <div class="row lif-between lif-hero-top">
               <div><p class="lif-eyebrow">Уровень ${insights.level}</p><h2>${esc(insights.title)}</h2><p class="lif-muted">${fmtNum(insights.xp)} XP всего · ${esc(streakText)}</p></div>
@@ -1585,9 +1585,16 @@ export function mount(root, section = 'overview', finance = null) {
             <div class="row lif-between lif-small lif-muted" style="margin-top:7px"><span>${fmtNum(insights.inLevel)} / ${fmtNum(insights.need)} XP до уровня ${insights.level + 1}</span><span>${insights.xp === 0 ? 'Начните с первого действия' : 'Опыт растёт с каждым шагом'}</span></div>
             ${breakdown}
           </article>
+      </header>
+      <div class="os-modules">
+        ${['finance','tasks','habits','goals','time','skills'].map(key =>
+          `<a href="#${key}">${icon(key)}${key === 'finance' ? 'Финансы' : key === 'skills' ? 'Развитие' : esc(SECTION_META[key].title)}</a>`).join('')}
+      </div>
+      <div class="split">
+        <div class="lif-stack">
           ${dailyActionsHTML(today)}
           <article class="card">
-            <div class="row lif-between lif-card-head"><div><h2>Неделя</h2><p class="lif-meta">${esc(dateLabel(insights.week[0]))} — ${esc(dateLabel(insights.week[6], true))}</p></div><span class="lif-badge lif-badge-neutral">Пн–Вс</span></div>
+            <div class="row lif-between lif-card-head"><div><h2>${icon("overview")}Неделя</h2><p class="lif-meta">${esc(dateLabel(insights.week[0]))} — ${esc(dateLabel(insights.week[6], true))}</p></div><span class="lif-badge lif-badge-neutral">Пн–Вс</span></div>
             <div class="lif-stats">
               ${statTile('Привычки', fmtNum(insights.weekly.habits), 'выполнено за неделю')}
               ${statTile('Задачи', fmtNum(insights.weekly.tasks), 'закрыто за неделю')}

@@ -1,0 +1,106 @@
+.os-icon {width:1.35em;height:1.35em;vertical-align:-.31em;flex:none}
+aside>nav .os-icon, h2 .os-icon {margin-right:.7em}
+body:is([data-screen=overview],[data-screen=finance]) {
+  --edge:rgba(188,202,240,.16);
+  --glass:linear-gradient(145deg,#20273ac9,#111622de 80%);
+  --accent:linear-gradient(115deg,#7950ac,#553883);
+  --depth:inset 0 1px #ffffff08,0 8px 26px #02051229;
+  background:radial-gradient(ellipse at 60% 0%,#19233c,transparent 65%) fixed,#090d17;
+  min-height:100vh;
+  font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif;
+  font-variant-numeric:tabular-nums;
+}
+body:is([data-screen=overview],[data-screen=finance])>aside {
+  background:#080d18eb;border-color:var(--edge);
+}
+body:is([data-screen=overview],[data-screen=finance]) aside>nav a.active {background:var(--accent, #523674);box-shadow:inset 0 0 0 1px #c099ff47}
+:where([data-screen=overview],[data-screen=finance]) #workspace :is(.lif-page .card,.lg-panel,.lg-stats .card,.os-modules a) {
+  background:var(--glass);border:1px solid var(--edge);border-radius:18px;box-shadow:var(--depth);
+}
+#workspace :is(.lg-app,.os-scenery,.os-modules) :focus-visible,
+aside nav a:focus-visible {outline:2px solid #d5baff;outline-offset:2px}
+[data-screen=overview] #workspace .lif {
+  --l-muted:#b2bdd4;--l-text:#f6f7ff;--l-line:var(--edge);--l-accent:#c998ff;
+  font-family:inherit;
+}
+#workspace .os-scenery {
+  display:flex;justify-content:space-between;align-items:center;gap:16px;
+  padding:clamp(20px,3vw,48px);min-height:clamp(250px,21vw,340px);
+  border-radius:22px;border:1px solid var(--edge);
+  background:linear-gradient(95deg,#071228ba,transparent 45%,#060c1a70),url(summit.webp) center 36%/cover;
+}
+#workspace .os-date {text-shadow:0 2px 12px #061124}
+#workspace .os-date p {color:#eef2ff;font-size:16px}
+.os-date p::first-letter {text-transform:uppercase}
+#workspace .os-date h1 {font-size:clamp(38px,4vw,60px);font-weight:550;letter-spacing:-.045em}
+#workspace .os-scenery .lif-hero {
+  width:min(36%,360px);min-width:278px;background:#0f1525bc;
+  backdrop-filter:blur(16px);margin:0;
+}
+#workspace .os-scenery .lif-hero:after {display:none}
+#workspace .os-scenery .lif-level-orb {display:none}
+#workspace .os-scenery .lif-hero h2 {font-size:23px}
+#workspace .os-scenery .lif-eyebrow {color:#d9b8ff}
+#workspace .os-modules {display:grid;grid-template-columns:repeat(6,1fr);gap:12px}
+#workspace .os-modules a {
+  display:grid;place-items:center;align-content:center;gap:9px;
+  padding:18px 4px;color:#f6f5ff;text-decoration:none;font-weight:500;
+}
+#workspace .os-modules svg {width:30px;height:30px}
+#workspace .os-modules a:hover,#workspace .os-modules a:focus-visible {
+  background:var(--accent);border-color:#b794e0;
+}
+[data-screen=overview] #workspace .lif :is(.lif-stat,.lif-achievement,.lif-fin-item,.lif-empty) {
+  background:#ffffff04;border-color:#cddfff10;
+}
+[data-screen=overview] #workspace .lif-achievement {opacity:.85}
+[data-screen=overview] #workspace .lif h2 {letter-spacing:-.025em;font-weight:600}
+[data-screen=overview] #workspace .lif h2 svg {width:21px;height:21px;vertical-align:-4px;margin-right:9px}
+[data-screen=overview] #workspace .lif progress::-webkit-progress-value {background:linear-gradient(90deg,#925cd1,#c697f9)}
+[data-screen=overview] #workspace .lif progress::-moz-progress-bar {background:#af80ee}
+[data-screen=overview] #workspace .lif .lif-link {color:#ceacff}
+#workspace .lg-app {
+  --lg-line:var(--edge);--lg-line2:#374156;--lg-muted:#b3bed4;--lg-purple:#bf94ef;
+}
+#workspace .lg-head {
+  padding:26px 30px;border:1px solid var(--edge);border-radius:18px;
+  background:linear-gradient(90deg,#0e172afc 5%,#141930bd 40%,#10162a55 65%,#0d1222e8),url(summit.webp) 50% 32%/cover;
+}
+#workspace .lg-head h1 {font-weight:600;letter-spacing:-.04em}
+#workspace .lg-head p {color:#d5ddf0}
+#workspace .lg-nav {background:#0b1020e8;margin:12px 0 18px;padding:6px;border-radius:14px;border:1px solid var(--edge)}
+#workspace .lg-app :is(.lg-btn-ghost,.lg-seg,input,select,.lg-tag) {background:#141c2c;border-color:var(--edge)}
+#workspace .lg-app :is(button:not([class]),.lg-tab.is-active,button[class=""]) {
+  background:var(--accent);border-color:#bd9bec55;
+}
+#workspace .lg-stats .card:first-child {background:linear-gradient(120deg,#392d55,#1a2035)}
+#workspace .lg-stats .card b {font-weight:550;letter-spacing:-.035em}
+#workspace .lg-app h2 {font-weight:600;letter-spacing:-.02em}
+#workspace .lg-app .lg-filter-box {gap:16px}
+#workspace .lg-app .lg-range-label {min-width:0}
+#workspace .lg-app .lg-period-summary {padding-bottom:6px}
+@media(max-width:980px){
+  #workspace .os-modules {grid-template-columns:repeat(3,1fr)}
+  [data-screen=overview] #workspace .split {grid-template-columns:1fr}
+}
+@media(max-width:650px){
+  #workspace .os-scenery {flex-direction:column;align-items:stretch;padding:18px;gap:98px;background-position:50% top;background-size:auto 250px;background-repeat:no-repeat}
+  #workspace .os-scenery .lif-hero {width:100%;min-width:0}
+  #workspace .os-modules {gap:8px;font-size:13px}
+  #workspace .os-modules a {padding:13px 2px}
+  #workspace .lg-head {padding:20px}
+  #workspace .lg-nav {border-radius:10px}
+}
+@media(prefers-reduced-motion:no-preference){
+  :is([data-screen=overview],[data-screen=finance]) :is(a,button) {transition:transform .16s ease,filter .16s ease,border-color .16s ease}
+  .os-modules a:hover {transform:translateY(-2px)}
+  :is([data-screen=overview],[data-screen=finance]) button:active {transform:scale(.98)}
+}
+[data-screen=overview] #workspace .lif-chart-bar {background:linear-gradient(#c098f3,#754dae)}
+#workspace .lg-app>.lg-filter-controls {margin:14px 0;justify-content:flex-end}
+#workspace .lg-charts {margin-top:16px}
+#workspace .lg-stats .card {margin:0}
+#workspace .lg-app button[type=submit] {background:var(--accent)}
+@media(prefers-reduced-motion:reduce){
+  [data-screen=overview] #workspace .lif-chart-bar {transition:none}
+}

@@ -1,4 +1,4 @@
-import {mount as life} from './productivity.mjs'
+import {mount as life} from './productivity.mjs?v=premium1'
 import {mount as ledger, totals} from './ledger.mjs?v=ledger-examples'
 import {createCloudSync} from './cloud-sync.mjs?v=auto-cloud'
 
@@ -9,16 +9,16 @@ const supabase = globalThis.supabase?.createClient(
 let editing = false
 const sync = createCloudSync(supabase, {canRefresh: () => !editing})
 const sections={overview:'Обзор',finance:'Финансы',habits:'Привычки',tasks:'Задачи',time:'Время',goals:'Цели',skills:'Развитие',settings:'Настройки'}
-const icons=['▦','◫','☑','✓','◷','◎','↗','⚙']
+import {icon} from './icons.mjs'
 const nav=document.querySelector('nav')
 const root=document.querySelector('#workspace')
 root.addEventListener('input', event => {
  if (!event.target.closest('#cloudSync')) editing = true
 })
-for(const [i,[key,label]] of Object.entries(sections).entries()){
+for(const [key,label] of Object.entries(sections)){
  const a=document.createElement('a')
  a.href='#'+key
- a.textContent=icons[i]+'　'+label
+ a.innerHTML=icon(key)+label
  nav.append(a)
 }
 const keys=['liveos.life.v1','liveos.ledger.v1']
@@ -63,6 +63,7 @@ function render(){
  cleanup?.()
  cleanup=undefined
  const section=Object.hasOwn(sections,location.hash.slice(1))?location.hash.slice(1):'finance'
+ document.body.dataset.screen=section
  for(const a of nav.children)a.classList.toggle('active',a.hash==='#'+section)
  document.title=sections[section]+' · LiveOS'
  document.querySelector('main > h1').hidden=section!=='settings'
