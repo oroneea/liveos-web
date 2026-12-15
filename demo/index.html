@@ -1,0 +1,32 @@
+<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>LiveOS · Финансы</title>
+<link rel="stylesheet" href="style.css">
+<header><strong><i>∞</i> LiveOS</strong><small>Демо · данные в этом браузере</small></header>
+<main><h1>Финансы</h1>
+<nav class="period" aria-label="Период">
+<button type="button" class="period-nav" id="prev-period" aria-label="Предыдущий период">←</button>
+<div class="period-main">
+<b id="period-label" aria-live="polite"></b>
+<div class="period-modes" role="group" aria-label="Вид периода">
+<button type="button" class="mode" data-mode="day" aria-pressed="false">День</button>
+<button type="button" class="mode" data-mode="week" aria-pressed="false">Неделя</button>
+<button type="button" class="mode" data-mode="month" aria-pressed="true">Месяц</button>
+</div>
+</div>
+<button type="button" class="period-nav" id="next-period" aria-label="Следующий период">→</button>
+</nav>
+<section id="stats"></section>
+<article><h2>Новая операция</h2>
+<form id="entry">
+<select name="type" aria-label="Тип"><option value="expense">Расход</option><option value="income">Доход</option><option value="transfer">Перевод</option></select>
+<input name="amount" aria-label="Сумма" inputmode="decimal" placeholder="Сумма ₾" required pattern="[0-9]+([.,][0-9]{1,2})?">
+<select name="from" aria-label="Счёт"></select>
+<select name="category" aria-label="Категория"></select>
+<select name="to" aria-label="Куда" hidden></select>
+<input name="date" type="date" required aria-label="Дата">
+<input name="note" placeholder="Комментарий" maxlength="80" aria-label="Комментарий">
+<button>＋ Добавить</button></form><output role="alert"></output></article>
+<div class="split"><article><h2>Операции <small>· за период</small></h2><div id="log"></div></article>
+<div><article><h2>Счета <small>· за всё время</small></h2><div id="wallet"></div></article>
+<article><h2>Расходы по категориям <small>· за период</small></h2><div id="details"></div></article></div></div>
+</main><script type="module" src="app.mjs"></script></html>
