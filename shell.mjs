@@ -1,5 +1,5 @@
 import {mount as life} from './productivity.mjs'
-import {mount as ledger, totals} from './ledger.mjs'
+import {mount as ledger, totals} from './ledger.mjs?v=ledger-examples'
 import {createCloudSync} from './cloud-sync.mjs'
 
 const supabase = globalThis.supabase?.createClient(

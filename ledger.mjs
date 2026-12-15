@@ -3,6 +3,8 @@
  * Денежные суммы хранятся целыми числами в минимальных единицах (тетри / центы).
  */
 
+import { EXAMPLE_ACCOUNT_ID, isLedgerExample, ledgerExamples } from './ledger-examples.mjs';
+
 const STORAGE_KEY = 'liveos.ledger.v1';
 const STYLE_ID = 'liveos-ledger-style';
 const BASE = 'GEL';
@@ -649,6 +651,7 @@ function render(opts = {}) {
   const app = h('div', { class: 'lg-app' },
     buildHead(s),
     buildToastNode(),
+    buildExampleControls(s),
     content,
   );
   activeRoot.replaceChildren(app);
@@ -683,7 +686,7 @@ function buildHead(s) {
   const head = h('div', { class: 'lg-head' },
     h('div', null,
       h('h1', null, 'Финансы'),
-      h('p', null, 'Личный учёт доходов, расходов, счетов и бюджетов · данные только в этом браузере')),
+      h('p', null, 'Личный учёт доходов, расходов, счетов и бюджетов')),
     h('div', { class: 'lg-tags' },
       h('span', { class: 'lg-tag' }, dc === BASE ? 'GEL · тетри' : `${dc} · учёт в GEL`),
       h('span', { class: 'lg-tag' }, s.accounts.length ? `Счетов: ${s.accounts.length}` : 'Новый профиль'),
@@ -1615,42 +1618,60 @@ function buildCharts(s, range, period) {
 
 /* ---------------------------------------------------------- блок периода */
 
-const exampleMonths = [
-  { month: '2026-10', factor: 0.96 },
-  { month: '2026-11', factor: 1.04 },
-];
-
-function availableExampleMonths(s) {
-  return exampleMonths.filter(({ month }) => !s.transactions.some(tx => tx.date.startsWith(month + '-')));
+function changeExamples(remove) {
+  const previous = store;
+  const raw = localStorage.getItem(STORAGE_KEY);
+  const next = raw ? normalizeData(JSON.parse(raw)) : initialData();
+  if (remove) {
+    next.transactions = next.transactions.filter(tx => !isLedgerExample(tx));
+  } else {
+    const account = next.accounts.find(item => item.id === EXAMPLE_ACCOUNT_ID);
+    if (account && (account.currency !== BASE || !account.excluded)) {
+      showToast('Счёт примеров должен быть в GEL и исключён из капитала.', 'error');
+      render();
+      return;
+    }
+    if (!account) next.accounts.push({
+      id: EXAMPLE_ACCOUNT_ID, name: 'Тестовые операции', currency: BASE,
+      opening: 0, excluded: true, savings: false, createdAt: Date.now(),
+    });
+    next.transactions.push(...ledgerExamples(next));
+  }
+  store = next;
+  if (!persist()) store = previous;
+  else if (remove) {
+    showToast('Тестовые операции удалены.');
+  } else {
+    ui.view = 'overview';
+    ui.period = 'month';
+    ui.anchor = '2026-11-01';
+    showToast('Тестовые операции за октябрь и ноябрь добавлены.');
+  }
+  render();
 }
 
-function addExampleHistory(s) {
-  const months = availableExampleMonths(s);
-  const december = s.transactions.filter(tx => tx.date.startsWith('2026-12-') &&
-    (tx.type === 'income' || tx.type === 'expense'));
-  const source = december.filter(tx => s.accounts.some(account =>
-    account.id === (tx.type === 'income' ? tx.to : tx.from)));
-  if (!months.length || !source.length) return;
-  const previous = s.transactions;
-  const examples = months.flatMap(({ month, factor }) => source.map(tx => {
-    const amount = Math.max(1, Math.round(tx.amount * factor));
-    return {
-      id: uid('tx'), type: tx.type, amount, date: month + tx.date.slice(7),
-      rate: tx.rate, gelAmount: roundGel(amount, validRate(tx.rate)),
-      from: tx.from, to: tx.to, category: tx.category,
-      note: 'Тестовый пример', createdAt: Date.now(),
-    };
-  }));
-  s.transactions = [...previous, ...examples];
-  if (!persist()) {
-    s.transactions = previous;
-    render();
-    return;
-  }
-  ui.period = 'month';
-  ui.anchor = months.at(-1).month + '-01';
-  showToast('Тестовые операции добавлены. Листайте месяцы стрелками.');
-  render();
+function buildExampleControls(s) {
+  const hasExamples = s.transactions.some(isLedgerExample);
+  const canAdd = ledgerExamples(s).length > 0;
+  const apply = (remove, prompt) => {
+    if (!confirm(prompt)) return;
+    try {
+      changeExamples(remove);
+    } catch {
+      showToast('Не удалось прочитать текущие записи. Тестовые операции не изменены.', 'error');
+      render();
+    }
+  };
+  return h('div', { class: 'lg-filter-controls' },
+    canAdd ? h('button', {
+      type: 'button', class: 'lg-btn-ghost lg-btn-sm',
+      onclick: () => apply(false, 'Добавить тестовые операции за октябрь и ноябрь 2026? Они появятся в отчётах и синхронизируются с твоим аккаунтом.'),
+    }, 'Добавить тестовые операции за октябрь и ноябрь') : null,
+    hasExamples ? h('button', {
+      type: 'button', class: 'lg-btn-ghost lg-btn-sm',
+      onclick: () => apply(true, 'Удалить добавленные тестовые операции за октябрь и ноябрь? Другие записи сохранятся.'),
+    }, 'Удалить тестовые операции') : null,
+  );
 }
 
 function buildPeriodPanel(s, range) {
@@ -1671,15 +1692,6 @@ function buildPeriodPanel(s, range) {
 
   const pt = periodTotals(s, range);
   const count = s.transactions.filter(tx => inRange(tx, range)).length;
-  const canAddExamples = availableExampleMonths(s).length > 0 && s.transactions.some(tx =>
-    tx.date.startsWith('2026-12-') && (tx.type === 'expense' || tx.type === 'income'));
-  const exampleButton = canAddExamples ? h('button', {
-    type: 'button', class: 'lg-btn-ghost lg-btn-sm',
-    onclick: () => {
-      if (confirm('Добавить тестовые доходы и расходы в пустые месяцы — октябрь и ноябрь? Они войдут в общий баланс.')) addExampleHistory(s);
-    },
-  }, 'Заполнить октябрь и ноябрь') : null;
-
   return h('article', { class: 'lg-panel' },
     h('div', { class: 'lg-filter-box' },
       h('div', { class: 'lg-filter-controls' },
@@ -1689,7 +1701,6 @@ function buildPeriodPanel(s, range) {
       h('div', { class: 'lg-filter-controls' },
         seg,
         dateJump,
-        exampleButton,
         h('button', { type: 'button', class: 'lg-btn-ghost lg-btn-sm', onclick: () => { ui.anchor = todayISO(); render(); } }, 'Сегодня'))),
     h('div', { class: 'lg-period-summary' },
       h('span', { class: 'lg-pill' }, `Операций: ${count}`),
