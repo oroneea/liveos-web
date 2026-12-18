@@ -1,4 +1,9 @@
 const paths = {
+  plus:'M5 12h14M12 5v14',
+  arrow:'M6 18 18 6M6 6h12v12',
+  check:'M5 12l5 5L20 7',
+  close:'M6 6l12 12M6 18 18 6',
+  wallet:'M20 9V6H5a2 2 0 0 1 0-4h12v4M3 4v15a2 2 0 0 0 2 2h15V9H5M20 12h-4a2 2 0 0 0 0 4h4',
   overview:'M3 10 12 3l9 7v11h-6v-8H9v8H3Z',
   finance:'M3 21v-7h4v7Zm7 0V9h4v12Zm7 0V3h4v18Z',
   habits:'M2 7l10-5 10 5-10 5ZM2 12l10 5 10-5M2 17l10 5 10-5',

@@ -1,4 +1,5 @@
-import {icon} from './icons.mjs'
+import {localRecords} from './local-records.mjs';
+import {icon} from './icons.mjs?v=desktop1'
 /* LiveOS · Productivity — standalone vanilla ES module.
  * Storage namespace: liveos.life.v1
  * Public API: mount(root, section, finance?)
@@ -240,6 +241,7 @@ function normalizeTask(x) {
     due: validYmd(x.due) ? x.due : '',
     priority: PRIO[x.priority] ? x.priority : 'normal',
     repeat: REPEAT[x.repeat] ? x.repeat : 'none',
+    ...(typeof x.nextTaskId === 'string' && ID_RE.test(x.nextTaskId) ? { nextTaskId: x.nextTaskId } : {}),
     done,
     completedAt: done ? isoOrNull(x.completedAt) : null,
     createdAt: isoOrNull(x.createdAt) || new Date().toISOString(),
@@ -326,24 +328,6 @@ function normalizeState(raw) {
   }
   return out;
 }
-function readState() {
-  try {
-    const ls = globalThis.localStorage;
-    if (!ls) return blankState();
-    const raw = ls.getItem(KEY);
-    return raw ? normalizeState(JSON.parse(raw)) : blankState();
-  } catch {
-    return blankState();
-  }
-}
-function writeState(state) {
-  try {
-    globalThis.localStorage?.setItem(KEY, JSON.stringify(state));
-  } catch {
-    /* storage can be unavailable or full; keep working in memory */
-  }
-}
-
 /* ------------------------------------------------------------------ */
 /* Domain calculations                                                 */
 /* ------------------------------------------------------------------ */
@@ -862,7 +846,8 @@ export function mount(root, section = 'overview', finance = null) {
   const previous = controllers.get(root);
   if (previous) previous.cleanup();
 
-  const state = readState();
+  const records = localRecords(KEY, blankState, normalizeState);
+  let state = records.read();
   const ui = { edit: null, taskFilter: 'all', notice: null };
   let currentSection = SECTIONS.includes(section) ? section : 'overview';
   let ticker = null;
@@ -1460,84 +1445,137 @@ export function mount(root, section = 'overview', finance = null) {
 
   /* --------------------------- overview page -------------------------- */
 
+  function deskHeading(key, title, count = '', add = '') {
+    const label = add === 'task' ? 'Добавить задачу на сегодня' : 'Добавить привычку';
+    return `<div class="desk-heading">
+      <h2><a href="#${key}">${icon(key)}${title}${add ? '' : `<span class="desk-arrow">${icon('arrow')}</span>`}</a></h2>
+      ${count ? `<span class="desk-count">${count}</span>` : ''}
+      ${add
+        ? `<button type="button" data-action="open-form" data-open="${add}" title="${label}" aria-label="${label}">${icon('plus')}</button>`
+        : ''}
+    </div>`;
+  }
+
   function financeCardHTML() {
-    if (!finance || typeof finance !== 'object') return '';
-    const value = key => {
-      const raw = finance[key];
-      if (raw === null || raw === undefined || raw === '') return null;
-      const n = Number(raw);
-      return Number.isFinite(n) ? n : null;
-    };
-    const total = value('total');
-    const income = value('income');
-    const expense = value('expense');
-    const currency = typeof finance.currency === 'string' && /^[A-Z]{3}$/.test(finance.currency) ? finance.currency : 'GEL';
-    const incomeText = income === null ? '—' : `${income > 0 ? '+' : ''}${fmtMoney(income, currency)}`;
-    const expenseText = expense === null ? '—' : `${expense > 0 ? '−' : ''}${fmtMoney(expense, currency)}`;
-    return `<article class="card lif-finance">
-      <div class="row lif-between"><div><h2>${icon("finance")}Финансы</h2><p class="lif-meta">Баланс из LiveOS · отображение в ${esc(currency)}</p></div><span class="lif-badge lif-badge-ok">${esc(currency)}</span></div>
-      <div class="lif-fin-total${total !== null && total < 0 ? ' is-neg' : ''}">${total === null ? '—' : esc(fmtMoney(total, currency))}</div>
-      <div class="lif-fin-row">
-        <div class="lif-fin-item"><span>Доходы</span><strong class="${income !== null && income > 0 ? 'is-pos' : income !== null && income < 0 ? 'is-neg' : ''}">${esc(incomeText)}</strong></div>
-        <div class="lif-fin-item"><span>Расходы</span><strong class="${expense !== null && Math.abs(expense) > 0 ? 'is-neg' : ''}">${esc(expenseText)}</strong></div>
+    if (!finance) return '';
+    const { total, expense, income, currency, expenses = [] } = finance;
+    const money = n => Number.isFinite(n) ? esc(fmtMoney(n, currency)) : '—';
+    let offset = 0;
+    const arcs = expenses.map(({share, name, color, amount}) => {
+      const length = share * 100;
+      const arc = `<circle cx="50" cy="50" r="41" pathLength="100" stroke="${color}"
+        stroke-dasharray="${length} ${100-length}" stroke-dashoffset="${-offset}">
+        <title>${esc(name)} · ${money(amount)}</title></circle>`;
+      offset += length;
+      return arc;
+    }).join('');
+    return `<article class="card desk-finance">
+      ${deskHeading('finance', 'Финансы')}
+      <div class="desk-money">
+        <svg viewBox="0 0 100 100" role="img" aria-label="${expenses.length ? 'Расходы по категориям за всё время' : 'Пока нет расходов'}">
+          <g transform="rotate(-90 50 50)" fill="none" stroke-width="16">
+            <circle cx="50" cy="50" r="41" stroke="#30374c"/>${arcs}
+          </g>
+        </svg>
+        <div><span>Баланс</span><strong>${money(total)}</strong>
+          <span>Расходы за всё время</span><b>${money(expense)}</b>
+          <small>Доходы за всё время · ${money(income)}</small>
+        </div>
       </div>
     </article>`;
   }
 
-  function dailyActionsHTML(today) {
-    const dow = weekdayIndex(today);
-    const habits = state.habits.filter(h => h.schedule.includes(dow)).sort((a, b) => Number(habitDone(a, today)) - Number(habitDone(b, today)));
-    const tasks = state.tasks.filter(t => t.due === today || (!t.done && t.due && t.due < today)).sort((a, b) => {
-      if (a.done !== b.done) return a.done ? 1 : -1;
-      if ((a.due || '') !== (b.due || '')) return (a.due || '') < (b.due || '') ? -1 : 1;
-      return (PRIO[b.priority]?.rank || 0) - (PRIO[a.priority]?.rank || 0);
-    });
-    const total = habits.length + tasks.length;
-    const done = habits.filter(h => habitDone(h, today)).length + tasks.filter(t => t.done).length;
-    const parts = [];
-    if (habits.length) {
-      parts.push(`<h3 class="lif-subhead">Привычки</h3><div class="lif-daily">${habits.map(h => {
-        const count = Number(h.history[today]) || 0;
-        const isDone = count >= h.target;
-        return `<div class="lif-daily-row${isDone ? ' is-done' : ''}">
-          <div class="lif-daily-main"><span class="lif-daily-dot" aria-hidden="true"></span><div><strong>${esc(h.name)}</strong><div class="lif-meta">${count} из ${esc(fmtNum(h.target))} ${esc(plural(h.target, 'раза', 'раз', 'раз'))}</div></div></div>
-          <div class="row lif-actions">
-            <button type="button" class="lif-step-btn" data-action="habit-inc" data-id="${h.id}" data-delta="-1"${count <= 0 ? ' disabled' : ''} aria-label="Уменьшить счётчик: ${esc(h.name)}">−</button>
-            <span class="lif-habit-frac">${count}/${esc(fmtNum(h.target))}</span>
-            <button type="button" class="lif-step-btn" data-action="habit-inc" data-id="${h.id}" data-delta="1"${isDone ? ' disabled' : ''} aria-label="Увеличить счётчик: ${esc(h.name)}">+</button>
-          </div>
-        </div>`;
-      }).join('')}</div>`);
-    }
-    if (tasks.length) {
-      parts.push(`<h3 class="lif-subhead">Задачи</h3><div class="lif-daily">${tasks.map(t => {
-        const due = taskDueInfo(t, today);
-        return `<div class="lif-daily-row${t.done ? ' is-done' : ''}">
-          <div class="lif-daily-main">
-            <button type="button" class="lif-check lif-check-sm${t.done ? ' is-checked' : ''}" data-action="task-toggle" data-id="${t.id}" aria-pressed="${t.done}" aria-label="${t.done ? 'Вернуть в работу' : 'Выполнить'} задачу: ${esc(t.title)}">${t.done ? '✓' : ''}</button>
-            <div><strong class="${t.done ? 'lif-strike' : ''}">${esc(t.title)}</strong><div class="lif-meta">${t.project ? `${esc(t.project)} · ` : ''}${esc(due.label)}</div></div>
-          </div>
-        </div>`;
-      }).join('')}</div>`);
-    }
-    if (state.timer) {
-      const timer = state.timer;
-      const task = timer.taskId ? state.tasks.find(t => t.id === timer.taskId) : null;
-      const startMs = new Date(timer.startedAt).getTime();
-      const elapsed = Number.isFinite(startMs) ? Math.max(0, Math.floor((Date.now() - startMs) / 1000)) : 0;
-      parts.push(`<h3 class="lif-subhead">Таймер</h3><div class="lif-daily">
-        <div class="lif-daily-row lif-daily-timer">
-          <div class="lif-daily-main"><span class="lif-daily-dot" aria-hidden="true"></span><div><strong>${esc(timer.description)}</strong><div class="lif-meta">⏱️ <span data-timer-elapsed>${fmtClock(elapsed)}</span>${task ? ` · 📌 ${esc(task.title)}` : ''}</div></div></div>
-          <button type="button" class="lif-btn lif-btn-soft lif-btn-sm" data-action="timer-stop">Стоп</button>
-        </div>
-      </div>`);
-    }
-    return `<article class="card">
-      <div class="row lif-between lif-card-head"><div><h2>${icon("tasks")}Действия на сегодня</h2><p class="lif-meta">${esc(dateLong())}</p></div><span class="lif-badge ${total && done === total ? 'lif-badge-ok' : 'lif-badge-neutral'}">${done} / ${total}</span></div>
-      <progress value="${done}" max="${Math.max(1, total)}" aria-label="Выполнение действий на сегодня"></progress>
-      ${parts.length ? parts.join('') : `<div class="lif-empty" style="margin-top:12px"><div class="lif-empty-icon" aria-hidden="true">${icon("tasks")}</div><h3>На сегодня всё спокойно</h3><p>Добавьте привычку или задачу со сроком на сегодня — действия появятся здесь.</p></div>`}
-      <div class="row lif-card-foot"><button type="button" class="lif-link" data-action="nav" data-section="habits">Все привычки →</button><button type="button" class="lif-link" data-action="nav" data-section="tasks">Все задачи →</button></div>
+  function goalsCardHTML() {
+    const goals = [...state.goals].sort((a,b) => Number(goalDone(a)) - Number(goalDone(b)));
+    return `<article class="card desk-goals">
+      ${deskHeading('goals', 'Цели')}
+      ${goals.slice(0, 2).map(g => `<div class="desk-goal">
+        <div><span>${esc(g.title)}</span><span>${fmtNum(g.current)} из ${fmtNum(g.target)} ${esc(g.unit)}</span></div>
+        <progress value="${goalPct(g)}" max="100" aria-label="${esc(g.title)}"></progress>
+      </div>`).join('') || '<div class="desk-empty">Задайте цель и единицу измерения, чтобы видеть прогресс.<a href="#goals">Добавить цель</a></div>'}
+      ${goals.length > 2 ? `<a href="#goals" class="desk-more">Все цели · ${goals.length} →</a>` : ''}
     </article>`;
+  }
+
+  function taskRowHTML(task, today) {
+    const overdue = task.due < today && !task.done;
+    const label = task.done ? 'Вернуть в работу' : 'Выполнить';
+    const meta = [task.project, task.priority === 'high' ? 'Высокий приоритет' : '',
+      task.repeat !== 'none' ? REPEAT[task.repeat] : ''].filter(Boolean).join(' · ');
+    return `<div class="desk-task">
+      <button type="button" data-action="task-toggle" data-id="${task.id}" aria-pressed="${task.done}"
+        aria-label="${label} задачу: ${esc(task.title)}">
+        <span class="desk-box">${task.done ? icon('check') : ''}</span>
+        <span><span class="desk-title">${esc(task.title)}</span>
+          ${overdue ? `<small class="desk-late">Просрочено · ${dateLabel(task.due)}</small>` : ''}
+        </span>
+      </button>
+      ${meta ? `<span class="desk-meta">${esc(meta)}</span>` : ''}
+    </div>`;
+  }
+
+  function habitRowHTML(h, week, today) {
+    const count = Number(h.history[today]) || 0;
+    const multiple = h.target > 1 && habitActive(h, today);
+    const cells = week.map(d => {
+      const active = habitActive(h, d);
+      const done = habitDone(h, d);
+      const value = h.history[d] || 0;
+      const day = d === today && active;
+      const rest = !active || d < h.createdAt;
+      const status = done ? 'Выполнено' : rest ? 'Вне расписания' : d > today ? 'Запланировано'
+        : value ? `${value} из ${h.target}` : day ? 'Сегодня' : 'Пропуск';
+      const style = done ? 'done' : rest ? 'rest' : d > today ? 'future' : value ? 'partial' : day ? 'ready' : 'miss';
+      const mark = day && done ? icon('check') : day && !multiple ? icon('plus') : style === 'rest' ? '–' : '';
+      const fill = style === 'partial' ? ` style="--fill:${100 * value / h.target}%"` : '';
+      const box = `<span class="habit-cell ${style}"${fill}>${mark}</span>`;
+      const description = `${dateLabel(d)} · ${status}`;
+      if (!day) return `<span role="img" aria-label="${description}" title="${description}">${box}</span>`;
+      if (multiple && done) return `<span class="today-cell" title="${description}">${box}</span>`;
+      const label = done ? 'Отменить отметку' : multiple ? 'Увеличить счётчик' : 'Выполнить привычку';
+      return `<button type="button" data-action="habit-inc" data-id="${h.id}" data-delta="${done ? -1 : 1}"
+        aria-label="${label}: ${esc(h.name)}" title="${label}" class="today-cell">${box}</button>`;
+    }).join('');
+    const counter = multiple ? `<span class="desk-step">
+      <button type="button" data-action="habit-inc" data-id="${h.id}" data-delta="-1" aria-label="Уменьшить счётчик: ${esc(h.name)}"${count ? '' : ' disabled'}>−</button>
+      ${count}/${h.target}
+      <button type="button" data-action="habit-inc" data-id="${h.id}" data-delta="1" aria-label="Добавить повтор: ${esc(h.name)}"${count >= h.target ? ' disabled' : ''}>+</button>
+    </span>` : '';
+    return `<div class="desk-habit"><div>${esc(h.name)}${counter}</div>${cells}</div>`;
+  }
+
+  function dailyActionsHTML(today, week) {
+    const habits = state.habits.filter(h => habitActive(h, today));
+    // Keep a late task visible on the day of completion so it can be undone.
+    const tasks = state.tasks.filter(t => t.due === today || (t.due && t.due < today &&
+      (!t.done || localDateFromIso(t.completedAt) === today))).sort((a,b) =>
+        Number(a.done) - Number(b.done) || a.due.localeCompare(b.due) || PRIO[b.priority].rank - PRIO[a.priority].rank);
+    const checked = tasks.filter(t => t.done).length;
+    const completedHabits = habits.filter(h => habitDone(h, today)).length;
+    const done = checked + completedHabits;
+    const total = tasks.length + habits.length;
+    const summary = `Сегодня · ${done} из ${total}`;
+    const timer = state.timer;
+    const timedTask = timer && state.tasks.find(t => t.id === timer.taskId);
+    const unscheduled = state.tasks.filter(t => !t.due && !t.done).length;
+    const cards = `<article class="card desk-tasks">
+      ${deskHeading('tasks', 'Задачи на сегодня', `${checked} из ${tasks.length}`, 'task')}
+      ${timer ? `<div class="desk-running">${icon('time')}<span>${esc(timer.description)}${timedTask ? ` · ${esc(timedTask.title)}` : ''}</span>
+        <time data-timer-elapsed>${fmtClock((Date.now()-Date.parse(timer.startedAt))/1000)}</time>
+        <button type="button" data-action="timer-stop">Стоп</button></div>` : ''}
+      ${tasks.map(t => taskRowHTML(t, today)).join('') ||
+        '<div class="desk-empty">На сегодня задач нет.<button data-action="open-form" data-open="task">Добавить задачу</button></div>'}
+      ${unscheduled ? `<a class="desk-more" href="#tasks">Без срока · ${unscheduled} в разделе «Задачи» →</a>` : ''}
+    </article>
+    <article class="card desk-habits">
+      ${deskHeading('habits', 'Привычки', '', 'habit')}
+      ${state.habits.length ? `<div class="desk-habit desk-days"><span>${completedHabits} из ${habits.length} сегодня</span>
+        ${week.map((d, i) => `<span${d === today ? ' aria-current="date"' : ''}>${WEEKDAYS[i].short}</span>`).join('')}
+      </div>
+      ${[...state.habits].sort((a,b) => Number(habitActive(b,today))-Number(habitActive(a,today))).map(h => habitRowHTML(h, week, today)).join('')}`
+      : '<div class="desk-empty">Здесь появятся отметки за неделю.<button data-action="open-form" data-open="habit">Добавить привычку</button></div>'}
+    </article>`;
+    return { cards, summary };
   }
 
   function weeklyChartHTML(insights, today) {
@@ -1559,6 +1597,11 @@ export function mount(root, section = 'overview', finance = null) {
     }).join('');
   }
 
+  function greeting() {
+    const hour = new Date().getHours();
+    return hour < 5 ? 'Доброй ночи!' : hour < 12 ? 'Доброе утро!' : hour < 18 ? 'Добрый день!' : 'Добрый вечер!';
+  }
+
   function overviewHTML(today) {
     const insights = computeInsights(state, today);
     const streakText = insights.bestCurrent > 0
@@ -1574,25 +1617,29 @@ export function mount(root, section = 'overview', finance = null) {
         <div><strong>${esc(a.title)}</strong><p>${esc(a.desc)}</p></div>
       </div>`).join('')}</div>
     </article>`;
-    return `<header class="os-scenery">
-          <div class="os-date"><p>${esc(dateLong())}</p><h1>Обзор</h1></div>
-          <article class="card lif-hero">
-            <div class="row lif-between lif-hero-top">
-              <div><p class="lif-eyebrow">Уровень ${insights.level}</p><h2>${esc(insights.title)}</h2><p class="lif-muted">${fmtNum(insights.xp)} XP всего · ${esc(streakText)}</p></div>
-              <div class="lif-level-orb" aria-hidden="true"><span>${insights.level}</span><small>ур.</small></div>
-            </div>
-            <progress value="${insights.inLevel}" max="${insights.need}" aria-label="Прогресс до следующего уровня"></progress>
-            <div class="row lif-between lif-small lif-muted" style="margin-top:7px"><span>${fmtNum(insights.inLevel)} / ${fmtNum(insights.need)} XP до уровня ${insights.level + 1}</span><span>${insights.xp === 0 ? 'Начните с первого действия' : 'Опыт растёт с каждым шагом'}</span></div>
-            ${breakdown}
-          </article>
+    const {cards, summary} = dailyActionsHTML(today, insights.week);
+    const status = document.querySelector('#day-summary');
+    if (status) status.textContent = summary;
+    return `<header class="desk-view">
+        <div class="desk-date"><time data-clock>${currentTimeHM()}</time>${esc(dateLong())}<small role="status">${summary}</small></div>
+        <div class="desk-level">
+          <h1 data-greeting>${greeting()}</h1>
+          <div><span>Уровень ${insights.level}</span><span>${fmtNum(insights.inLevel)} / ${fmtNum(insights.need)} XP</span></div>
+          <progress value="${insights.inLevel}" max="${insights.need}" aria-label="Прогресс до уровня ${insights.level+1}"></progress>
+          <small>${esc(insights.title)} · ${fmtNum(insights.xp)} XP всего</small>
+        </div>
       </header>
-      <div class="os-modules">
-        ${['finance','tasks','habits','goals','time','skills'].map(key =>
-          `<a href="#${key}">${icon(key)}${key === 'finance' ? 'Финансы' : key === 'skills' ? 'Развитие' : esc(SECTION_META[key].title)}</a>`).join('')}
+      <div class="desk-grid">
+        ${cards}
+        ${goalsCardHTML()}
+        ${financeCardHTML()}
       </div>
-      <div class="split">
-        <div class="lif-stack">
-          ${dailyActionsHTML(today)}
+      <dialog class="desk-dialog" aria-labelledby="desk-form-title"></dialog>
+      <details class="desk-details">
+        <summary>Неделя и достижения <span>${insights.unlockedCount} из ${insights.achievements.length}</span></summary>
+        <p class="lif-muted">${esc(streakText)}</p>
+        ${breakdown}
+        <div class="split">
           <article class="card">
             <div class="row lif-between lif-card-head"><div><h2>${icon("overview")}Неделя</h2><p class="lif-meta">${esc(dateLabel(insights.week[0]))} — ${esc(dateLabel(insights.week[6], true))}</p></div><span class="lif-badge lif-badge-neutral">Пн–Вс</span></div>
             <div class="lif-stats">
@@ -1604,18 +1651,20 @@ export function mount(root, section = 'overview', finance = null) {
             <div class="lif-chart" role="img" aria-label="График выполненных привычек и задач по дням недели">${weeklyChartHTML(insights, today)}</div>
             <p class="lif-meta lif-small" style="margin-top:8px">Высота столбца — выполненные привычки и задачи за день. Фокус и практика учтены в показателях выше.</p>
           </article>
-        </div>
-        <aside class="lif-stack">
-          ${financeCardHTML()}
           ${achievements}
-        </aside>
-      </div>`;
+        </div>
+      </details>`;
   }
 
   /* --------------------------- event handling ------------------------- */
 
   function save() {
-    writeState(state);
+    try {
+      records.write(state);
+    } catch (error) {
+      state = records.read();
+      ui.notice = { type: 'error', text: error.message };
+    }
   }
 
   function askConfirm(message) {
@@ -1701,6 +1750,28 @@ export function mount(root, section = 'overview', finance = null) {
     const target = event.target && typeof event.target.closest === 'function' ? event.target.closest('[data-action]') : null;
     if (!target || !root.contains(target)) return;
     const action = target.dataset.action;
+    if (action === 'open-form') {
+      const dialog = root.querySelector('.desk-dialog');
+      const task = target.dataset.open === 'task';
+      dialog.innerHTML = `<button class="desk-close" aria-label="Закрыть" data-action="close-form">${icon('close')}</button>
+        ${task ? taskFormHTML() : habitFormHTML()}<output role="alert"></output>`;
+      const title = dialog.querySelector('h2');
+      title.id = 'desk-form-title';
+      if (task) {
+        title.textContent = 'Задача на сегодня';
+        const due = dialog.querySelector('[name=due]');
+        due.value = todayStr();
+        due.closest('.lif-field').hidden = true;
+      }
+      dialog.onclose = () => { if (!dialog.open) dialog.replaceChildren(); };
+      dialog.showModal();
+      dialog.querySelector('input').focus();
+      return;
+    }
+    if (action === 'close-form') {
+      target.closest('dialog').close();
+      return;
+    }
     if (action === 'nav') {
       goTo(target.dataset.section);
       return;
@@ -1758,10 +1829,12 @@ export function mount(root, section = 'overview', finance = null) {
       const today = todayStr();
       task.done = true;
       task.completedAt = new Date().toISOString();
-      if (task.repeat !== 'none') {
+      if (task.repeat !== 'none' && !state.tasks.some(t => t.id === task.nextTaskId)) {
+        // Undo changes the checkmark, not the already scheduled next task.
         const due = nextRepeatDue(task, today);
+        task.nextTaskId = uid('t');
         state.tasks.push({
-          id: uid('t'),
+          id: task.nextTaskId,
           title: task.title,
           project: task.project,
           due,
@@ -1831,6 +1904,11 @@ export function mount(root, section = 'overview', finance = null) {
     const kind = form.dataset.form;
     const fd = new FormData(form);
     const fail = text => {
+      const output = form.closest('dialog')?.querySelector('output');
+      if (output) {
+        output.textContent = text;
+        return;
+      }
       ui.notice = { type: 'error', text };
       render();
     };
@@ -2012,7 +2090,10 @@ export function mount(root, section = 'overview', finance = null) {
     const form = event.target && typeof event.target.closest === 'function' ? event.target.closest('form[data-form]') : null;
     if (!form || !root.contains(form)) return;
     event.preventDefault();
+    const dialog = form.closest('dialog');
+    if (dialog && form.dataset.form === 'task') form.elements.due.value = todayStr();
     handleSubmit(form);
+    if (dialog && !dialog.isConnected) root.querySelector(`[data-open="${form.dataset.form}"]`)?.focus({preventScroll:true});
   }
 
   /* --------------------------- lifecycle ----------------------------- */
@@ -2022,18 +2103,29 @@ export function mount(root, section = 'overview', finance = null) {
       clearInterval(ticker);
       ticker = null;
     }
-    if (!state.timer || !root.querySelector('[data-timer-elapsed]')) return;
+    const clock = root.querySelector('[data-clock]');
+    const day = todayStr();
+    if (!clock && !root.querySelector('[data-timer-elapsed]')) return;
     ticker = setInterval(() => {
+      if (clock) {
+        if (todayStr() !== day && !root.querySelector('dialog[open]')) return render();
+        if (clock.textContent !== currentTimeHM()) {
+          clock.textContent = currentTimeHM();
+          root.querySelector('[data-greeting]').textContent = greeting();
+        }
+      }
       const timer = state.timer;
       if (!timer) return;
       const node = root.querySelector('[data-timer-elapsed]');
       if (!node) return;
       const startMs = new Date(timer.startedAt).getTime();
       node.textContent = fmtClock(Math.max(0, Math.floor((Date.now() - startMs) / 1000)));
-    }, 1000);
+    }, state.timer ? 1000 : 5000);
   }
 
   function render() {
+    const focused = root.contains(document.activeElement) ? document.activeElement.dataset : null;
+    const expanded = root.querySelector('.desk-details')?.open;
     const today = todayStr();
     let content;
     if (currentSection === 'habits') content = habitsHTML(today);
@@ -2043,6 +2135,15 @@ export function mount(root, section = 'overview', finance = null) {
     else if (currentSection === 'skills') content = skillsHTML(today);
     else content = overviewHTML(today);
     root.innerHTML = `<style>${CSS}</style><div class="lif">${noticeHTML()}<div class="lif-page">${content}</div></div>`;
+    if (currentSection === 'overview') {
+      if (expanded) root.querySelector('.desk-details').open = true;
+      if (focused?.id) {
+        const buttons = root.querySelectorAll('[data-id]');
+        const match = [...buttons].find(b => b.dataset.id === focused.id && !b.disabled && b.dataset.delta === focused.delta)
+          || [...buttons].find(b => b.dataset.id === focused.id && !b.disabled);
+        match?.focus({preventScroll:true});
+      }
+    }
     startTicker();
   }
 

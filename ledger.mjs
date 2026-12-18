@@ -1,3 +1,4 @@
+import {localRecords} from './local-records.mjs';
 /* LiveOS · Финансы — полноценный экран личного учёта.
  * Хранилище: localStorage ключ liveos.ledger.v1 (начинается с пустого списка счетов).
  * Денежные суммы хранятся целыми числами в минимальных единицах (тетри / центы).
@@ -355,22 +356,16 @@ function normalizeData(raw) {
   return s;
 }
 
-function readState() {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return initialData();
-    return normalizeData(JSON.parse(raw));
-  } catch (_) {
-    return initialData();
-  }
-}
+const records = localRecords(STORAGE_KEY, initialData, normalizeData);
 
 function persist() {
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(store));
+    records.write(store);
     return true;
-  } catch (_) {
-    showToast('Не удалось сохранить данные. Проверьте доступ браузера к localStorage и размер сумм.', 'error');
+  } catch (error) {
+    store = records.read();
+    showToast(error.message, 'error');
+    render();
     return false;
   }
 }
@@ -439,12 +434,22 @@ function computeTotals(s) {
   return { income, expense, total };
 }
 
+function expenseSegments(s, range) {
+  const byCategory = new Map();
+  for (const tx of s.transactions) {
+    if (tx.type !== 'expense' || (range && !inRange(tx, range))) continue;
+    const gel = txGel(tx);
+    if (gel == null || gel <= 0) continue;
+    const key = tx.category || '__none';
+    byCategory.set(key, (byCategory.get(key) || 0) + gel);
+  }
+  return [...byCategory.entries()].map(([id, amount]) => ({ id, name: categoryName(s, id), amount }))
+    .sort((a, b) => b.amount - a.amount);
+}
+
 /** Публичные итоги для обзорного экрана: в валюте отображения, целые минорные единицы. */
 export function totals() {
-  if (!activeRoot) {
-    try { store = readState(); } catch (_) { store = initialData(); }
-  }
-  const s = store || initialData();
+  const s = localRecords(STORAGE_KEY, initialData, normalizeData).read();
   const t = computeTotals(s);
   const code = displayCode(s);
   return {
@@ -452,6 +457,10 @@ export function totals() {
     expense: toDisplayMinor(s, t.expense),
     total: toDisplayMinor(s, t.total),
     currency: code,
+    expenses: expenseSegments(s).map(({name, amount}, i) => ({
+      name, amount: toDisplayMinor(s, amount), share: amount / t.expense,
+      color: PALETTE[i % PALETTE.length],
+    })),
   };
 }
 
@@ -631,7 +640,7 @@ export function mount(root) {
   if (typeof root === 'string') root = document.querySelector(root);
   if (!root || !root.nodeType) throw new TypeError('mount(root): требуется DOM-элемент');
   activeRoot = root;
-  store = readState();
+  store = records.read();
   ui = createUi();
   injectStyles();
   render();
@@ -767,7 +776,7 @@ function buildAccountForm(s, onboarding = false) {
       editing.excluded = excludedInput.checked;
       editing.savings = savingsInput.checked;
       ui.editingAccount = null;
-      persist();
+      if (!persist()) return;
       showToast('Счёт обновлён.');
       render();
     } else {
@@ -776,7 +785,7 @@ function buildAccountForm(s, onboarding = false) {
         excluded: excludedInput.checked, savings: savingsInput.checked, createdAt: Date.now(),
       };
       s.accounts.push(acc);
-      if (!persist()) { /* ошибка уже показана */ }
+      if (!persist()) return;
       ui.editingAccount = null;
       showToast(onboarding ? 'Счёт добавлен. Теперь доступны операции, бюджеты и аналитика.' : 'Счёт добавлен.');
       render();
@@ -853,7 +862,7 @@ function deleteAccount(s, id) {
   }
   s.accounts = s.accounts.filter(a => a.id !== id);
   if (ui.editingAccount === id) ui.editingAccount = null;
-  persist();
+  if (!persist()) return;
   showToast('Счёт удалён.');
   render();
 }
@@ -932,7 +941,7 @@ function buildCurrencyManager(s) {
       editing.rate = rate;
       if (nameInput.value.trim()) editing.name = nameInput.value.trim().slice(0, 50);
       ui.editingCurrency = null;
-      persist();
+      if (!persist()) return;
       showToast('Курс обновлён. Прошлые операции сохраняют зафиксированный курс, новые проводятся по новому.');
       render();
     } else {
@@ -944,7 +953,7 @@ function buildCurrencyManager(s) {
       if (rate == null) { msg.textContent = 'Укажите явный положительный курс к GEL (например, 2,70). Без курса валюта не добавляется.'; return; }
       const name = nameInput.value.trim().slice(0, 50) || code;
       s.currencies.push({ code, name, rate });
-      persist();
+      if (!persist()) return;
       ui.editingCurrency = null;
       showToast(`Валюта ${code} добавлена: 1 ${code} = ${formatRate(rate)} ₾.`);
       render();
@@ -973,7 +982,7 @@ function buildCurrencyManager(s) {
       return;
     }
     s.displayCurrency = next;
-    persist();
+    if (!persist()) return;
     showToast(next === BASE ? 'Итоги снова показываются в GEL.' : `Итоги показываются в ${next} по курсу к GEL. Учёт остаётся в GEL.`);
     render();
   });
@@ -998,7 +1007,7 @@ function deleteCurrency(s, code) {
   s.currencies = s.currencies.filter(c => c.code !== code);
   if (s.displayCurrency === code) s.displayCurrency = BASE;
   if (ui.editingCurrency === code) ui.editingCurrency = null;
-  persist();
+  if (!persist()) return;
   showToast(`Валюта ${code} удалена. Прошлые операции по ней сохраняют зафиксированные суммы в GEL.`);
   render();
 }
@@ -1315,7 +1324,7 @@ function buildTxForm(s) {
     }
     ui.editingTx = null;
     ui.txType = v.uiType;
-    persist();
+    if (!persist()) return;
     showToast(oldTx ? 'Операция обновлена. Зафиксированный курс сохранён.' : 'Операция добавлена.');
     render();
   } },
@@ -1338,7 +1347,7 @@ function buildTxForm(s) {
 function deleteTransaction(s, id) {
   s.transactions = s.transactions.filter(t => t.id !== id);
   if (ui.editingTx === id) ui.editingTx = null;
-  persist();
+  if (!persist()) return;
   showToast('Операция удалена.');
   render();
 }
@@ -1559,16 +1568,7 @@ function buildCharts(s, range, period) {
       h('span', { class: 'lg-tag' }, `Сальдо: ${formatDisplay(s, incomeSum - expenseSum)}`)));
 
   // Донат по расходам (в GEL по зафиксированным курсам)
-  const byCategory = new Map();
-  for (const tx of s.transactions) {
-    if (tx.type !== 'expense' || !inRange(tx, range)) continue;
-    const gel = txGel(tx);
-    if (gel == null || gel <= 0) continue;
-    const key = tx.category || '__none';
-    byCategory.set(key, (byCategory.get(key) || 0) + gel);
-  }
-  const segments = [...byCategory.entries()].map(([id, amount]) => ({ id, name: categoryName(s, id), amount }))
-    .sort((a, b) => b.amount - a.amount);
+  const segments = expenseSegments(s, range);
   const expenseTotal = segments.reduce((sum, x) => sum + x.amount, 0);
 
   const C = 2 * Math.PI * 70;
@@ -1619,7 +1619,6 @@ function buildCharts(s, range, period) {
 /* ---------------------------------------------------------- блок периода */
 
 function changeExamples(remove) {
-  const previous = store;
   const raw = localStorage.getItem(STORAGE_KEY);
   const next = raw ? normalizeData(JSON.parse(raw)) : initialData();
   if (remove) {
@@ -1638,8 +1637,8 @@ function changeExamples(remove) {
     next.transactions.push(...ledgerExamples(next));
   }
   store = next;
-  if (!persist()) store = previous;
-  else if (remove) {
+  if (!persist()) return;
+  if (remove) {
     showToast('Тестовые операции удалены.');
   } else {
     ui.view = 'overview';
@@ -1808,7 +1807,7 @@ function buildBudgetsPanel(s) {
     if (edited) {
       edited.amount = amount;
       ui.editingBudget = null;
-      persist();
+      if (!persist()) return;
       showToast('Бюджет обновлён.');
       render();
       return;
@@ -1825,7 +1824,7 @@ function buildBudgetsPanel(s) {
       showToast(`Бюджет на ${cat.name} для ${monthLabel} добавлен.`);
     }
     ui.editingBudget = null;
-    persist();
+    if (!persist()) return;
     render();
   } },
     h('label', { class: 'lg-field' }, h('span', null, 'Категория расходов'), categorySelect),
@@ -1859,7 +1858,7 @@ function buildBudgetsPanel(s) {
 function deleteBudget(s, id) {
   s.budgets = s.budgets.filter(b => b.id !== id);
   if (ui.editingBudget === id) ui.editingBudget = null;
-  persist();
+  if (!persist()) return;
   showToast('Бюджет удалён.');
   render();
 }
@@ -1977,7 +1976,7 @@ function buildRecurringForm(s) {
     }
     ui.editingRecurring = null;
     ui.recurringType = v.uiType;
-    persist();
+    if (!persist()) return;
     showToast(editing ? 'Шаблон обновлён.' : 'Регулярный шаблон создан. Проведение — только вручную.');
     render();
   } },
@@ -2053,7 +2052,7 @@ function postRecurring(s, tpl, date) {
   }
   s.recurringPosts[key] = tx.id;
   s.transactions.push(tx);
-  persist();
+  if (!persist()) return;
   showToast(`Проведено: ${tpl.title} за ${formatDateShort(date)}.`);
   render();
 }
@@ -2111,7 +2110,7 @@ function toggleRecurring(s, id) {
   const tpl = s.recurring.find(r => r.id === id);
   if (!tpl) return;
   tpl.active = tpl.active === false;
-  persist();
+  if (!persist()) return;
   showToast(tpl.active ? 'Шаблон возобновлён.' : 'Шаблон приостановлен: наступившие платежи скрыты до возобновления.');
   render();
 }
@@ -2122,7 +2121,7 @@ function deleteRecurring(s, id) {
     if (key.startsWith(`${id}|`)) delete s.recurringPosts[key];
   }
   if (ui.editingRecurring === id) ui.editingRecurring = null;
-  persist();
+  if (!persist()) return;
   showToast('Шаблон удалён. Уже проведённые операции остались в журнале.');
   render();
 }
@@ -2165,12 +2164,12 @@ function buildCategoriesPanel(s) {
     if (editing) {
       editing.name = name.slice(0, 40);
       ui.editingCategory = null;
-      persist();
+      if (!persist()) return;
       showToast('Категория переименована.');
       render();
     } else {
       s.categories.push({ id: uid('cat'), name: name.slice(0, 40), kind });
-      persist();
+      if (!persist()) return;
       ui.editingCategory = null;
       showToast('Категория добавлена.');
       render();
@@ -2206,7 +2205,7 @@ function deleteCategory(s, id) {
   }
   s.categories = s.categories.filter(c => c.id !== id);
   if (ui.editingCategory === id) ui.editingCategory = null;
-  persist();
+  if (!persist()) return;
   showToast('Категория удалена.');
   render();
 }
@@ -2253,12 +2252,12 @@ function buildRulesPanel(s) {
       editing.pattern = pattern;
       editing.categoryId = cat.id;
       ui.editingRule = null;
-      persist();
+      if (!persist()) return;
       showToast('Правило обновлено.');
       render();
     } else {
       s.rules.push({ id: uid('rule'), pattern, categoryId: cat.id });
-      persist();
+      if (!persist()) return;
       ui.editingRule = null;
       showToast('Правило добавлено. В форме операции оставьте категорию пустой — правило подставит её по комментарию.');
       render();
@@ -2285,7 +2284,7 @@ function buildRulesPanel(s) {
 function deleteRule(s, id) {
   s.rules = s.rules.filter(r => r.id !== id);
   if (ui.editingRule === id) ui.editingRule = null;
-  persist();
+  if (!persist()) return;
   showToast('Правило удалено.');
   render();
 }

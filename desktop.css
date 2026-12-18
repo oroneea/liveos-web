@@ -1,0 +1,241 @@
+/* Shared shell. The module list expands in place; on small screens it is a menu. */
+:root {
+  --rail: 76px;
+  --top: 68px;
+  --gutter: clamp(14px, 1.8vw, 34px);
+  --violet: linear-gradient(150deg,#8251ad,#57347b 72%,#704598);
+  --lit: inset 0 1px 2px #ffffff26, inset 0 -2px 6px #c9aaff1c, 0 3px 15px #180d3244;
+  --soft-line: #b9c7ed26;
+  --pale: #bbc4db;
+}
+body {background-color:#0c101c}
+.os-top, #modules, .desk-view, .desk-grid {
+  font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif;
+  -webkit-font-smoothing:antialiased;
+}
+.os-top {
+  height:var(--top);display:flex;align-items:center;gap:8px;
+  padding:0 var(--gutter);background:linear-gradient(105deg,#191e31,#0f1628 72%);
+  border-bottom:1px solid #c0ccee24;position:relative;z-index:35;
+}
+.os-brand {display:flex;gap:10px;align-items:center;font-size:26px;font-weight:600;letter-spacing:-1px;margin-right:clamp(20px,4vw,86px)}
+.os-brand svg {width:34px;color:#c080ff}
+.os-top :is(a,button) {
+  display:flex;align-items:center;gap:9px;min-height:38px;font-weight:500;font-size:16px;
+  color:#f6f6ff;padding:6px 20px;border:1px solid transparent;background:none;border-radius:14px;text-decoration:none
+}
+.os-top button:after {content:"";width:6px;height:6px;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:translateY(-2px) rotate(45deg)}
+.os-top :is(a,button):hover {background:#ffffff0d}
+.os-top .active,.os-top button[aria-expanded=true] {background:var(--violet);box-shadow:var(--lit);border-color:#b385dc66}
+#day-summary {margin-left:auto;color:#d0d5e6;font-size:15px;font-variant-numeric:tabular-nums}
+body:not([data-screen=overview]) #day-summary {display:none}
+body[data-screen] #modules {
+  position:fixed;inset:calc(var(--top) + 14px) auto auto var(--gutter);padding:7px;
+  border:1px solid #d2dbff3d;border-radius:23px;width:var(--rail);
+  max-height:calc(100dvh - var(--top) - 28px);
+  background:linear-gradient(120deg,#30384f,#141b2c 50%,#20273b);
+  box-shadow:inset 1px 1px 7px #f2f5ff12,0 8px 26px #04081666;z-index:40;scrollbar-width:thin;
+}
+#modules nav {display:grid;gap:7px;overflow:visible}
+#modules nav a {
+  display:flex;align-items:center;justify-content:center;gap:15px;height:clamp(48px,6.7vh,66px);
+  color:#e1e7f7;border-radius:16px;margin:0;padding:0;
+}
+#modules nav a:hover {background:#ffffff12;box-shadow:inset 0 0 0 1px var(--soft-line)}
+#modules nav a.active {background:var(--violet);box-shadow:var(--lit)}
+#modules nav .os-icon {width:26px;height:26px;margin:0;stroke-width:1.55}
+#modules:not(.expanded) span {position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+body[data-screen] #modules.expanded {width:220px}
+#modules.expanded nav a {justify-content:start;padding-left:16px}
+body>main {margin-left:calc(var(--rail) + var(--gutter));padding:18px var(--gutter) 40px;max-width:1680px}
+body[data-screen=overview]>main {padding-top:0}
+body[data-screen=overview] #workspace .lif {max-width:none;border:none;border-radius:0;box-shadow:none;gap:0}
+[data-screen=overview] .lif-page {--gap:clamp(14px,1.35vw,24px);gap:var(--gap)}
+/* Panorama and daily workspace */
+#workspace .desk-view {
+  display:flex;align-items:center;justify-content:space-between;gap:18px;
+  padding:18px var(--gutter) 20px;
+  min-height:clamp(170px,13.5vw,220px);margin:0 calc(-1 * var(--gutter)) calc(-1 * var(--gap));
+  background:linear-gradient(90deg,#0d1426 0%,#111c32d4 13%,transparent 38%,transparent 56%,#0e1931c9 79%,#10192d 100%),
+    linear-gradient(0deg,#10192d,transparent 30%),url(summit.webp) center 25% / 100% 163%;
+  text-shadow:0 1px 10px #0409197a;
+}
+.desk-date {display:grid;gap:6px;font-size:clamp(17px,1.45vw,23px)}
+.desk-date small {display:none}
+.desk-date time {font-size:clamp(50px,4.5vw,78px);line-height:1.03;font-weight:300;letter-spacing:-.04em}
+.desk-level {width:clamp(235px,24vw,390px);text-align:right}
+#workspace .desk-level h1 {font-size:clamp(24px,2.2vw,36px);font-weight:550;letter-spacing:-.035em;margin-bottom:14px}
+.desk-level>div,.desk-goal>div {display:flex;align-items:baseline;justify-content:space-between;gap:12px}
+.desk-level>div {font-size:clamp(14px,1.22vw,19px)}
+.desk-level small {display:block;color:#cad4e8;margin-top:7px;font-size:13px}
+#workspace .desk-level progress,#workspace .desk-goal progress {
+  height:clamp(10px,1vw,16px);margin-top:10px;background:#373c51;box-shadow:0 0 0 1px #d5baff33;
+}
+#workspace .desk-level progress::-webkit-progress-value,
+#workspace .desk-goal progress::-webkit-progress-value {background:linear-gradient(175deg,#d39cff,#a459e3);box-shadow:inset 0 1px 2px #ffffff42}
+.desk-grid {
+  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--gap);
+  font-size:clamp(16px,1.34vw,22px);--row-height:clamp(52px,4.05vw,68px);
+}
+#workspace .desk-grid>.card {
+  border:1px solid #c7d4f036;
+  background:linear-gradient(165deg,#252d40e6 0%,#171e2fe6 46%,#111827ed 100%);
+  border-radius:clamp(17px,1.6vw,25px);padding:clamp(13px,1.2vw,24px) clamp(18px,2.1vw,36px) clamp(16px,1.4vw,28px);
+  box-shadow:inset 0 1px 1px #ffffff0d,0 8px 25px #03050c27;
+  min-width:0;overflow-wrap:anywhere;
+}
+.desk-heading {display:flex;align-items:center;gap:12px;margin-bottom:10px}
+#workspace .desk-heading h2 {font-size:clamp(20px,1.72vw,29px);font-weight:550;letter-spacing:-.03em;flex:1}
+.desk-heading h2 a {display:flex;align-items:center;text-decoration:none;color:inherit;gap:clamp(10px,1.2vw,18px)}
+#workspace .desk-heading h2 .os-icon {width:1.22em;height:1.22em;margin:0;stroke-width:1.55}
+.desk-count {font-size:.87em;color:#c1c9df;white-space:nowrap}
+.desk-heading button,.desk-close,.desk-running button,.desk-step button,.desk-empty button {
+  display:inline-grid;place-items:center;min-height:44px;min-width:48px;padding:4px 10px;border-radius:14px;
+  border:1px solid #d6dff138;background:linear-gradient(160deg,#ffffff1c,#a7b4d409);box-shadow:var(--lit);
+}
+.desk-arrow {display:grid;place-items:center;margin-left:auto;height:44px;color:var(--pale)}
+#workspace .desk-heading .desk-arrow svg {width:21px}
+.desk-grid a:hover,.os-top a:hover {color:#dfbaff}
+.desk-task,.desk-habit:not(.desk-days),.desk-running {
+  min-height:var(--row-height);border-bottom:1px solid var(--soft-line);
+}
+.desk-task:last-child,.desk-habit:last-child {border-bottom:0}
+.desk-task,.desk-running {display:flex;align-items:center;gap:12px}
+.desk-task button,.desk-habit>.today-cell {
+  background:none;border:none;padding:0;display:flex;align-items:center;text-align:left;
+}
+.desk-task button {gap:clamp(12px,1.3vw,22px);min-height:var(--row-height);flex:1;padding-block:6px;overflow-wrap:anywhere}
+.desk-box,.habit-cell {display:inline-grid;place-items:center;flex-shrink:0;border-radius:7px;width:1.33em;height:1.33em;border:1.6px solid #d6dff5}
+.desk-task [aria-pressed=true] .desk-box,.habit-cell.done {
+  background:linear-gradient(155deg,#cd93ff,#9955d5);border-color:#c9a1f272;box-shadow:inset 0 1px 2px #ffffff36
+}
+.desk-task [aria-pressed=true] .desk-title {text-decoration:line-through;color:#b8c0d6}
+.desk-box svg,.habit-cell svg {width:85%;height:85%;stroke-width:2.2;color:white}
+.desk-task button:hover .desk-box {border-color:#d59dff;background-color:#814ebd55}
+.desk-meta {max-width:38%;text-align:right;font-size:.8em;color:var(--pale)}
+.desk-late {display:block;color:#ffad9b;font-size:13px}
+.desk-more {display:inline-block;font-size:14px;text-decoration:none;margin-top:12px;padding-block:6px}
+.desk-running {font-size:15px;color:#d8b5ff;flex-wrap:wrap;padding-bottom:8px}
+.desk-running span {flex:1}
+.desk-habit {display:grid;grid-template-columns:minmax(0,1fr) repeat(7, 9%);align-items:center;line-height:1.25}
+.desk-habit>:first-child {padding:6px 5px 6px 0}
+.desk-habit>span,.desk-habit>.today-cell {display:grid;place-items:center;min-height:44px}
+.desk-days {font-size:.8em;color:#d9dff0}
+.desk-days>span:first-child {justify-items:start;color:var(--pale)}
+.desk-days [aria-current] {color:#d8adff;font-weight:700}
+.habit-cell {width:clamp(21px,2.15vw,36px);height:clamp(21px,2.15vw,36px);border-radius:8px}
+.habit-cell.miss {border-color:#8892ac99;background:#090e1970}
+.habit-cell.future {border-color:#8995b750;border-style:dashed}
+.habit-cell.rest {border:none;color:#74819e}
+.habit-cell.ready,.habit-cell.partial {background:#693ca04f;border-color:#c38dfc}
+.habit-cell.partial {background:linear-gradient(0deg,#9a61d4 var(--fill),transparent var(--fill))}
+.desk-habit button:hover .habit-cell {outline:2px solid #dbb5ff;outline-offset:2px}
+.desk-step {display:flex;align-items:center;gap:6px;font-size:14px;margin-top:3px;color:var(--pale)}
+.desk-step button {min-width:36px;min-height:36px;padding:0;font-size:19px;border-radius:10px}
+.desk-step button:disabled {opacity:.45}
+.desk-goal {margin-top:clamp(16px,1.4vw,26px)}
+.desk-goal span:last-child {color:#e8eafa;text-align:right;font-size:.93em}
+.desk-money {display:grid;grid-template-columns:40% 1fr;align-items:center}
+.desk-money svg {width:min(80%,160px);margin:auto}
+.desk-money>div {padding-left:clamp(18px,2.4vw,36px);border-left:1px solid #bcc6e04a;min-width:0}
+.desk-money span,.desk-money small {color:#c7cee3;font-size:.8em;display:block}
+.desk-money strong,.desk-money b {display:block;font-size:1.28em;font-weight:500}
+.desk-money strong {font-size:1.5em;margin-bottom:9px;border-bottom:1px solid var(--soft-line);padding-bottom:9px}
+.desk-money small {font-size:13px;margin-top:6px}
+.desk-empty {display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;text-align:center;min-height:146px;color:#bcc6dc;font-size:16px}
+.desk-empty button,.desk-empty a {text-decoration:none;font-size:15px;color:#eadbff;padding:10px 18px}
+.desk-details {padding:14px 20px;border-radius:16px;border:1px solid var(--soft-line);background:#11192980}
+.desk-details summary {cursor:pointer;font-size:16px;line-height:26px}
+.desk-details summary span {float:right;color:var(--pale);font-size:14px}
+.desk-details[open] summary,.desk-details p,.desk-details .lif-chip-row {margin-bottom:10px}
+.desk-dialog {width:min(510px,95vw);background:#151c2d;color:white;border:1px solid #8998bc75;padding:0;border-radius:20px}
+.desk-dialog::backdrop {background:#050815ad;backdrop-filter:blur(5px)}
+#workspace .desk-dialog .card {padding:26px;border:0}
+#workspace .desk-dialog .lif-card-head {padding-right:44px;min-height:44px}
+.desk-close {position:absolute;right:16px;top:18px}
+.desk-dialog output {display:block;color:#ffb5ab;padding:0 22px}
+.desk-dialog output:not(:empty) {padding-block:16px}
+#workspace .desk-dialog .lif-btn {background:var(--violet);box-shadow:var(--lit);min-height:44px}
+#workspace .desk-dialog :is(input,select) {font-size:16px;min-height:44px}
+:focus-visible {outline:2px solid #daa9ff;outline-offset:2px}
+@media(min-width:931px) and (max-height:920px){
+  :root {--top:58px}
+  #workspace .desk-view {min-height:142px;padding-block:12px}
+  #workspace .desk-grid>.card {padding-block:10px 14px}
+  .desk-grid {--row-height:48px}
+  .desk-heading {margin-bottom:5px}
+  .desk-days>span {min-height:33px}
+  .desk-money svg {max-width:134px}
+  .desk-money strong {padding-bottom:5px;margin-bottom:5px}
+}
+@media(max-width:1050px){
+  :root {--rail:62px}
+  #workspace .desk-grid>.card {padding:14px 16px}
+  .desk-habit {grid-template-columns:minmax(0,1fr) repeat(7,9.5%)}
+}
+@media(max-width:930px){
+  :root {--top:60px}
+  body[data-screen] #modules:not(.expanded) {display:none}
+  body[data-screen] #modules.expanded {position:absolute;right:12px;left:auto;top:var(--top)}
+  body>main {margin:0}
+  .os-brand {margin-right:auto}
+  #day-summary {display:none}
+  .desk-date small {display:block;color:#f6f6ff;font-size:14px}
+  .desk-grid {grid-template-columns:1fr}
+  #workspace .desk-view {min-height:160px}
+}
+@media(max-width:630px){
+  :root {--top:56px;--gutter:12px}
+  .os-top {gap:4px}
+  .os-top :is(a,button) {font-size:13px;min-height:42px;padding:5px 8px;border-radius:12px;gap:6px}
+  .os-brand {font-size:18px;gap:6px}
+  .os-brand svg {width:24px}
+  #workspace .desk-view {
+    min-height:175px;align-items:flex-start;padding:16px;
+    background:linear-gradient(90deg,#0b122ba8,transparent 50%,#10162c55),linear-gradient(0deg,#0d1629 2%,#09132888 35%,#08142a38 60%,#060f25a1),url(summit.webp) center 38% / cover;
+  }
+  .desk-date {font-size:13px;gap:3px;text-shadow:0 1px 4px #030718}
+  .desk-date small {font-size:12px;margin-top:4px}
+  .desk-habit button.today-cell {position:relative}
+  .desk-habit button.today-cell:after {content:"";position:absolute;width:44px;height:44px}
+  .desk-date time {font-size:36px}
+  .desk-level {width:48%;align-self:flex-end}
+  #workspace .desk-level h1 {font-size:19px;margin-bottom:4px}
+  .desk-level>div {font-size:12px}
+  .desk-level small {font-size:11px}
+  #workspace .desk-level progress {margin-top:5px;height:7px}
+  #workspace .desk-heading h2 {font-size:18px}
+  #workspace .desk-heading h2 a {gap:8px}
+  .desk-heading {gap:6px;margin-bottom:4px}
+  .desk-heading button,.desk-close {min-width:44px}
+  .desk-count {font-size:13px}
+  .desk-task,.desk-task button {gap:10px}
+  .desk-habit {grid-template-columns:minmax(0,1fr) repeat(7,9.8%)}
+  .desk-days {font-size:12px}
+  .desk-habit>:first-child {font-size:14px}
+  .desk-habit:has(.desk-step) {position:relative;padding-bottom:48px}
+  .desk-step {position:absolute;bottom:6px;left:0;gap:12px}
+  .desk-step button {min-width:44px;min-height:44px}
+  .desk-money span {font-size:13px}
+  .desk-money strong {font-size:1.29em}
+  .desk-money b {font-size:1.12em}
+  .desk-goal>div {flex-wrap:wrap;gap:4px}
+  .desk-goal span:last-child {margin-left:auto}
+  .desk-details {padding:12px}
+}
+@media(max-width:360px){
+  .os-brand svg,.desk-heading h2 svg {display:none}
+  .desk-level {width:53%}
+  #workspace .desk-view {gap:5px;padding-inline:11px}
+  .desk-date {font-size:12px}
+  .desk-habit {grid-template-columns:minmax(0,1fr) repeat(7,9.7%)}
+  .desk-money {grid-template-columns:32% 1fr}
+  .desk-level>div {gap:3px}
+}
+@media(prefers-reduced-motion:no-preference){
+  .desk-box,.habit-cell {transition:transform .14s ease,background-color .14s ease}
+  .desk-task button:active .desk-box,.desk-habit button:active .habit-cell {transform:scale(.9)}
+}
+@media(prefers-reduced-motion:reduce){
+  #workspace .lif * {transition:none}
+}
